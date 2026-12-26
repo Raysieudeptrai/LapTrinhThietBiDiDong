@@ -15,6 +15,16 @@ export interface Cafe {
   // How many 1-star ... 5-star ratings the cafe received
   ratingCounts: number[];
 }
+export interface Booking {
+  id: string;
+  cafe: Cafe;
+  name: string;
+  phone: string;
+  guests: number;
+  when: string;
+  note: string;
+  remind: boolean;
+}
   export interface CafeWithDistance extends Cafe {
   km?: number | null;
 }
@@ -23,6 +33,7 @@ export interface Cafe {
 export type RootStackParamList = {
   Home: undefined;
   Detail: { cafe: Cafe };
+  Booking: { cafe: Cafe };
 };
 
 // Bottom tabs; the Explore tab holds the stack above

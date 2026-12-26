@@ -6,7 +6,7 @@ import type { RootStackParamList } from '../types';
 
 type DetailProps = NativeStackScreenProps<RootStackParamList, 'Detail'>;
 
-export default function DetailScreen({ route }: DetailProps) {
+export default function DetailScreen({ route, navigation }: DetailProps) {
   const { cafe } = route.params;
   const { isFavorite, toggle } = useFavorites();
   const liked = isFavorite(cafe.id);
@@ -25,7 +25,9 @@ export default function DetailScreen({ route }: DetailProps) {
           </View>
         ))}
       </View>
-
+      <Pressable style={styles.btn} onPress={() => navigation.navigate('Booking', { cafe })}>
+        <Text style={styles.btnText}>Đặt bàn</Text>
+      </Pressable>
       <Pressable style={styles.btn} onPress={() => toggle(cafe.id)}>
         <Text style={styles.btnText}>
           {liked ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}
@@ -36,6 +38,8 @@ export default function DetailScreen({ route }: DetailProps) {
 }
 
 const styles = StyleSheet.create({
+  btnGhost: { marginTop: space.sm, backgroundColor: '#e8f1ff' },
+  btnGhostText: { color: colors.brand },
   container: { padding: space.lg, gap: space.sm },
   name: { fontSize: 30, fontWeight: '700', color: colors.ink },
   address: { fontSize: 16, color: colors.mute },
