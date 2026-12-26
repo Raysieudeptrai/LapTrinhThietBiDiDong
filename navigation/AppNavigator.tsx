@@ -6,6 +6,7 @@ import DetailScreen from '../screens/DetailScreen';
 import FavoritesScreen from '../screens/FavoritesScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import type { RootStackParamList, TabParamList } from '../types';
+import MapScreen from '../screens/MapScreen';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -32,6 +33,11 @@ export default function AppNavigator() {
         name="Explore"
         component={ExploreStack}
         options={{ title: 'Khám phá', headerShown: false, tabBarIcon: icon('🧭') }}
+      />
+    <Tab.Screen
+        name="Map"
+        component={MapScreen}
+        options={{ title: 'Bản đồ', headerShown: false, tabBarIcon: icon('📍') }}
       />
       <Tab.Screen
         name="Favorites"

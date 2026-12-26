@@ -2,6 +2,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 
 // Shared types used across the app
 export interface Cafe {
+
   id: string;
   name: string;
   address: string;
@@ -14,6 +15,9 @@ export interface Cafe {
   // How many 1-star ... 5-star ratings the cafe received
   ratingCounts: number[];
 }
+  export interface CafeWithDistance extends Cafe {
+  km?: number | null;
+}
 
 // Screens inside the stack of the first tab
 export type RootStackParamList = {
@@ -24,6 +28,7 @@ export type RootStackParamList = {
 // Bottom tabs; the Explore tab holds the stack above
 export type TabParamList = {
   Explore: NavigatorScreenParams<RootStackParamList>;
+  Map: undefined;
   Favorites: undefined;
   Profile: undefined;
 };

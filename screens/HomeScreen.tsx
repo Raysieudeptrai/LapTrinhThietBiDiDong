@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -12,25 +11,30 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import CafeCard from '../components/CafeCard';
 import Chip from '../components/Chip';
+import FeaturedCarousel from '../components/FeaturedCarousel';
+import ProgressBar from '../components/ProgressBar';
+import SkeletonCard from '../components/SkeletonCard';
 import { TAGS } from '../data/cafes';
-import { fetchCafes } from '../services/api';
+import { fetchCafesPage } from '../services/api';
+import useUserLocation from '../hooks/useUserLocation';
 import { useFavorites } from '../context/FavoritesContext';
+import { distanceKm } from '../utils/distance';
 import { colors, radius, space } from '../theme';
-import type { Cafe, RootStackParamList } from '../types';
+import type { Cafe, CafeWithDistance, RootStackParamList } from '../types';
 
 type HomeProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
-type SortBy = 'rating' | 'name';
+type SortBy = 'rating' | 'name' | 'near';
 
 export default function HomeScreen({ navigation }: HomeProps) {
   const { isFavorite, toggle } = useFavorites();
+  const { coords } = useUserLocation();
 
-  // 4 trạng thái dữ liệu
   const [cafes, setCafes] = useState<Cafe[]>([]);
   const [loading, setLoading] = useState(true);
+  const [progress, setProgress] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Trạng thái tìm kiếm, lọc, sắp xếp
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortBy>('rating');
@@ -39,7 +43,19 @@ export default function HomeScreen({ navigation }: HomeProps) {
     try {
       isRefresh ? setRefreshing(true) : setLoading(true);
       setError(null);
-      setCafes(await fetchCafes());
+      setProgress(0);
+      let page = 1;
+      let totalPages = 1;
+      let all: Cafe[] = [];
+      while (page <= totalPages) {
+        const res = await fetchCafesPage(page);
+        totalPages = res.totalPages;
+        all = [...all, ...res.items];
+        setCafes(all);
+        setProgress(page / totalPages);
+        setLoading(false);
+        page += 1;
+      }
     } catch (e) {
       setError('Không tải được dữ liệu.');
     } finally {
@@ -52,20 +68,37 @@ export default function HomeScreen({ navigation }: HomeProps) {
     load();
   }, [load]);
 
+  const withDistance = useMemo<CafeWithDistance[]>(() => {
+    return cafes.map((c) => ({
+      ...c,
+      km: coords ? distanceKm(coords, c) : null,
+    }));
+  }, [cafes, coords]);
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return cafes
-      .filter((c) => (!q || c.name.toLowerCase().includes(q)))
-      .filter((c) => (!tag || c.tags.includes(tag)))
-      .sort((a: Cafe, b: Cafe) =>
-        sortBy === 'rating' ? b.rating - a.rating : a.name.localeCompare(b.name)
-      );
-  }, [cafes, query, tag, sortBy]);
+    const byRating = (a: CafeWithDistance, b: CafeWithDistance) => b.rating - a.rating;
+    const byName = (a: CafeWithDistance, b: CafeWithDistance) => a.name.localeCompare(b.name);
+    const byNear = (a: CafeWithDistance, b: CafeWithDistance) =>
+      (a.km ?? Infinity) - (b.km ?? Infinity);
+
+    return withDistance
+      .filter((c) => !q || c.name.toLowerCase().includes(q))
+      .filter((c) => !tag || c.tags.includes(tag))
+      .sort(sortBy === 'near' ? byNear : sortBy === 'name' ? byName : byRating);
+  }, [withDistance, query, tag, sortBy]);
+
+  const featured = useMemo(
+    () => [...cafes].sort((a, b) => b.rating - a.rating).slice(0, 4),
+    [cafes]
+  );
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.brand} />
+      <View style={[styles.list, { backgroundColor: colors.bg, flex: 1 }]}>
+        {[1, 2, 3, 4].map((i) => (
+          <SkeletonCard key={i} />
+        ))}
       </View>
     );
   }
@@ -83,6 +116,13 @@ export default function HomeScreen({ navigation }: HomeProps) {
 
   const header = (
     <View style={styles.header}>
+      {progress < 1 && (
+        <View style={{ gap: 6 }}>
+          <ProgressBar value={progress} />
+          <Text style={styles.progressText}>Đang tải {Math.round(progress * 100)}%</Text>
+        </View>
+      )}
+      <FeaturedCarousel items={featured} />
       <TextInput
         style={styles.search}
         placeholder="Tìm quán..."
@@ -103,6 +143,9 @@ export default function HomeScreen({ navigation }: HomeProps) {
       <View style={styles.row}>
         <Chip label="Điểm cao" active={sortBy === 'rating'} onPress={() => setSortBy('rating')} />
         <Chip label="Tên A-Z" active={sortBy === 'name'} onPress={() => setSortBy('name')} />
+        {coords && (
+          <Chip label="Gần tôi" active={sortBy === 'near'} onPress={() => setSortBy('near')} />
+        )}
       </View>
     </View>
   );
@@ -146,7 +189,8 @@ const styles = StyleSheet.create({
   },
   retryText: { color: '#fff', fontWeight: '600' },
   list: { padding: space.md, gap: space.md },
-  header: { gap: space.sm, marginBottom: space.sm },
+  header: { gap: space.md, marginBottom: space.sm },
+  progressText: { color: colors.mute, fontSize: 13 },
   search: {
     padding: 12,
     borderRadius: radius.card,
